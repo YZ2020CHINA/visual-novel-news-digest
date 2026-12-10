@@ -470,7 +470,7 @@ def generate_html(all_news, ai_result, platform_status=None, *, history_result=N
             image_html = f'<img{image_class} src="{escape(image_src, quote=True)}" alt="{escape(title_cn, quote=True)}">' if image_src else ''
             source_html = ''
             if category in PLATFORMS:
-                metric = {'Telegram 热门': '浏览', 'X 热门': '互动热度', 'Hacker News 热门': '积分'}[category]
+                metric = {'Telegram 热门': '浏览', 'Hacker News 热门': '积分'}[category]
                 source_html = f'<p class="news-meta">{escape(item.get("source", category))} · {metric} {int(item.get("score", 0))}</p>'
 
             sections_html += f"""

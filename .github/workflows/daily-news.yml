@@ -68,7 +68,6 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_BASE_URL: ${{ secrets.OPENAI_BASE_URL }}
-          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
         run: |
           python news_digest.py
 

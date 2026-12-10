@@ -28,28 +28,6 @@ class PlatformTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             platforms.telegram('<html>login</html>', 'demo', self.now)
 
-    def test_x_real_actor_fields_and_authorization(self):
-        response = Mock()
-        response.json.return_value = [dict(id='tweet-123', user={'screen_name': 'demo'}, full_text='Hello', created_at=self.now.isoformat(), favorite_count=10, retweet_count=2, reply_count=3)]
-        with patch.dict('os.environ', {'APIFY_TOKEN': 'test-only'}), patch.object(platforms.requests, 'post', return_value=response) as post:
-            rows = platforms.twitter({'x_actor': 'altimis/scweet', 'x_users': ['demo']}, self.now)
-        self.assertEqual(rows[0]['link'], 'https://x.com/demo/status/123')
-        self.assertEqual(rows[0]['score'], 17)
-        self.assertEqual(post.call_args.kwargs['json']['profile_urls'], ['demo'])
-
-    def test_x_current_scweet_output_and_handle_fallback(self):
-        response = Mock()
-        row = dict(id='123', handle='demo', text='Current output',
-                   created_at='Wed Nov 11 04:12:00 +0000 2026',
-                   favorite_count=10, retweet_count=2, reply_count=3)
-        response.json.return_value = [dict(row, tweet_url='https://x.com/demo/status/123'),
-                                      dict(row, id='124', user={'handle': 'demo'})]
-        with patch.dict('os.environ', {'APIFY_TOKEN': 'test-only'}), patch.object(platforms.requests, 'post', return_value=response):
-            rows = platforms.twitter({'x_actor': 'altimis/scweet', 'x_users': ['demo']}, self.now)
-        self.assertEqual([r['link'] for r in rows],
-                         ['https://x.com/demo/status/123', 'https://x.com/demo/status/124'])
-        self.assertEqual(rows[0]['score'], 17)
-
     def test_hn_deleted_old_and_partial_failure(self):
         def get(url):
             if 'topstories' in url:
@@ -65,19 +43,23 @@ class PlatformTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(failures, ['2'])
 
-    def test_missing_x_credentials_does_not_stop_other_platforms(self):
-        with patch.dict('os.environ', {}, clear=True), patch.object(platforms, 'get', return_value=Mock(text='login')), patch.object(platforms, 'hackernews', return_value=([], [])):
+    def test_x_hot_section_and_collection_are_removed(self):
+        with patch.object(platforms, 'get', return_value=Mock(text='login')), patch.object(platforms, 'hackernews', return_value=([], [])), patch.object(platforms.requests, 'post') as post:
             news, status = platforms.collect(self.now)
-        self.assertIn('APIFY_TOKEN', status['X 热门'])
+        self.assertEqual(platforms.PLATFORMS, ('Telegram 热门', 'Hacker News 热门'))
+        self.assertNotIn('X 热门', news)
+        self.assertNotIn('X 热门', status)
+        post.assert_not_called()
         self.assertEqual(status['Hacker News 热门'], '正常')
         html = news_digest.generate_html(news, None, status)
         soup = BeautifulSoup(html, 'html.parser')
-        self.assertEqual(len(soup.select('main > .section')), 3)
-        self.assertIn('APIFY_TOKEN', soup.get_text())
+        self.assertEqual(len(soup.select('main > .section')), 2)
+        self.assertNotIn('X 热门', soup.get_text())
+        self.assertNotIn('APIFY_TOKEN', soup.get_text())
 
     def test_no_fake_images_and_five_items_render(self):
-        rows = [platforms.item(f'Post {i}', f'https://x.com/demo/status/{i}', self.now, i, 'demo') for i in range(5)]
-        soup = BeautifulSoup(news_digest.generate_html({'X 热门': rows}, None), 'html.parser')
+        rows = [platforms.item(f'Post {i}', f'https://t.me/demo/{i}', self.now, i, 'demo') for i in range(5)]
+        soup = BeautifulSoup(news_digest.generate_html({'Telegram 热门': rows}, None), 'html.parser')
         self.assertEqual(len(soup.select('.news-item')), 5)
         self.assertEqual(len(soup.select('.news-item img')), 0)
         self.assertEqual(len(soup.select('.masthead .studio-brand')), 1)
